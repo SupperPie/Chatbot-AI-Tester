@@ -47,7 +47,7 @@
         "url": "https://digital-concierge.dragonpass.com",
         "description": "生产环境 - 公网 IM 门户统一接口（所有 agent 自动路由）",
         "type": "portal_im",
-        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTUwNjc1NjgsInN1YiI6ImUyNzI3MmRmLTA4OTQtNDc3OC1iMmU4LWY4MDA5OWEwNzgxMSIsImp0aSI6ImUyNzI3MmRmLTA4OTQtNDc3OC1iMmU4LWY4MDA5OWEwNzgxMSIsImV4cCI6MTc5NjI3NzE2OH0.7dTsbuugOH6gGsuHoib74I0ev5KkUKPhpa2JENylfmY",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTU2NzQwOTIsInN1YiI6IjlhNGNmN2NiLTBjNGMtNDE2MS1iODNlLTM2YmZlOWRiMjI5YSIsImp0aSI6IjlhNGNmN2NiLTBjNGMtNDE2MS1iODNlLTM2YmZlOWRiMjI5YSIsImV4cCI6MTc5Njg4MzY5Mn0.NHtey2pQDtf9fevCXn98cuAyCV03wub05myDrKDzPmY,eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTU2NzQwMjgsInN1YiI6ImRkMTIwYjFhLTg0YTctNDg0YS1hZjI0LTJjM2EyYjk3MDJjNyIsImp0aSI6ImRkMTIwYjFhLTg0YTctNDg0YS1hZjI0LTJjM2EyYjk3MDJjNyIsImV4cCI6MTc5Njg4MzYyOH0.jhkEjPFxfx2a7jfgMyZeU-KNLaieaN0lypIZaJz-Txs",
         "request_params": {
             "lang": "en-US",
             "source": "",
@@ -63,16 +63,16 @@
         "url": "https://dc-portal-api-uk-uat.dragonpass.com",
         "description": "UAT 环境 - 公网 IM 门户统一接口（测试用）",
         "type": "portal_im",
-        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTU1MDQ5MDgsInN1YiI6IjYyMWI3ODk3LWY0MmYtNDkyMy05NzJjLTk1MTNlZjg4NWU4ZSIsImp0aSI6IjYyMWI3ODk3LWY0MmYtNDkyMy05NzJjLTk1MTNlZjg4NWU4ZSIsImV4cCI6MTc5NTY3NzcwOH0.RCerdnSPj2ldHahN8GI7VcxstkSoZddsA1rAT_g7Wmw",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
         "request_params": {
             "lang": "en-US",
             "source": "",
             "channel": "JUPITA",
             "currency": "BRL",
             "extra_args": {
-                "app_name": "Eleva Beyond"
-            },
-            "session_id": "122488364646016"
+                "app_name": "Eleva Beyond",
+                "session_id": "123753502312064"
+            }
         }
     },
     "Supervisor Agent": {
@@ -102,43 +102,86 @@
         "url": "http://agent-fitness--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "",
         "type": "fitness",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
         "request_params": {
             "extra_args": {
                 "app_name": "Eleva Beyond"
             },
-            "session_id": "119847575919296"
+            "use_portal_session": true
         }
     },
     "【UAT】Flight": {
         "url": "http://agent-flight--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "",
-        "type": "flight_agent"
+        "type": "flight_agent",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
+        "request_params": {
+            "use_portal_session": true
+        }
     },
     "【UAT】Hotel API": {
         "url": "http://agent-hotel--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "Agent Hotel",
-        "type": "hotel"
+        "type": "hotel",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
+        "request_params": {
+            "extra_args": {
+                "app_name": "Eleva Beyond"
+            },
+            "use_portal_session": true
+        }
     },
     "【UAT】Limo": {
         "url": "http://agent-limo--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "",
-        "type": "limo"
+        "type": "limo",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
+        "request_params": {
+            "extra_args": {
+                "app_name": "Eleva Beyond"
+            },
+            "use_portal_session": true
+        }
     },
     "【UAT】Q&A": {
         "url": "http://agent-question-and-answer--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "",
         "type": "agent_qa",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
         "request_params": {
             "extra_args": {
                 "app_name": "Eleva Beyond"
             },
-            "session_id": "0891dc9d-5a28-4ae7-b3f7-3013b76c9e32"
+            "use_portal_session": true
         }
     },
     "【UAT】Supervisor": {
         "url": "http://supervisor-init--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
         "description": "Supervisor",
         "type": "ai_engineering",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
+        "request_params": {
+            "lang": "en-US",
+            "source": "",
+            "channel": "JUPITA",
+            "currency": "BRL",
+            "extra_args": {
+                "app_name": "Eleva Beyond"
+            },
+            "use_portal_session": true
+        }
+    },
+    "【UAT】TripIdea": {
+        "url": "http://agent-trip-planner--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
+        "description": "",
+        "type": "trip_planner",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw"
+    },
+    "【UAT】eSIM": {
+        "url": "http://agent-esim--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
+        "description": "",
+        "type": "esim_agent",
+        "token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3OTYxODIxODAsInN1YiI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImp0aSI6IjZjNTI5MTAyLTkzZWYtNDIwZi1iMThiLWQwYTVmMTljYTI3MSIsImV4cCI6MTc5NjM1NDk4MH0.i8Jaz4t3SfHztqo7Sl2dIkwO7KeRk8WhEBMBRufIOyw",
         "request_params": {
             "lang": "en-US",
             "source": "",
@@ -146,23 +189,7 @@
             "currency": "BRL",
             "extra_args": {
                 "app_name": "Eleva Beyond",
-                "session_id": "118963535096224"
-            },
-            "session_id": "118963535096224"
-        }
-    },
-    "【UAT】TripIdea": {
-        "url": "http://agent-trip-planner--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
-        "description": "",
-        "type": "trip_planner"
-    },
-    "【UAT】eSIM": {
-        "url": "http://agent-esim--platform-ai--80--aws-uk-uat.gz-debug.dp-svc.com/stream",
-        "description": "",
-        "type": "esim_agent",
-        "request_params": {
-            "extra_args": {
-                "app_name": "Eleva Beyond"
+                "session_id": "123753502312064"
             }
         }
     },

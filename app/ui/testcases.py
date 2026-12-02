@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import ast
+import json
 import logging
 from app.utils import load_data, save_data, save_records, run_tests_sync, save_history
 from chat_client import get_available_apis
@@ -26,6 +27,20 @@ def _load_assertion_label_map() -> dict:
         service = AssertionService()
         components = service.get_all()
         return {c.id: c.name for c in components}
+    except Exception:
+        return {}
+
+
+@st.cache_data(ttl=30)
+def _load_last_execution_map() -> dict:
+    """加载所有用例的最后执行时间（id → 北京时间字符串，供 Last Execution 列展示）"""
+    try:
+        from app.utils import format_last_updated
+        from app.services.test_case_service import TestCaseService
+        return {
+            cid: format_last_updated(ts, None)
+            for cid, ts in TestCaseService().get_last_execution_map().items()
+        }
     except Exception:
         return {}
 
@@ -194,12 +209,13 @@ def filter_test_cases(df, category_id=None, tags=None, id_from=None, id_to=None,
 
 def render_testcases_page():
     logger.debug("=== render_testcases_page() 开始 ===")
-    title_col, manual_col, import_col = st.columns([5.8, 2.1, 2.1])
+    title_col, manual_col, import_col, export_col = st.columns([5.4, 2.0, 2.0, 2.0])
     with title_col:
         st.title("📋 Test Cases Management")
 
     manual_container = manual_col
     import_container = import_col
+    export_container = export_col
 
     def render_manual_content():
         st.markdown("""
@@ -246,7 +262,7 @@ def render_testcases_page():
         st.session_state._force_reload = False
     
     # Ensure all required columns exist (reload from DB if missing due to cache)
-    required_cols = ['category_id', 'retrieval_context', 'overall_criteria', 'validation']
+    required_cols = ['category_id', 'retrieval_context', 'overall_criteria', 'validation', 'last_updated', 'last_execution']
     if not all(col in st.session_state.df.columns for col in required_cols):
         st.session_state.df = load_data()
 
@@ -256,6 +272,19 @@ def render_testcases_page():
     # module 列允许为空（自由文本）
     if 'module' not in st.session_state.df.columns:
         st.session_state.df['module'] = None
+    # 最后更新时间（展示用）：首次创建时显示创建时间
+    if 'last_updated' not in st.session_state.df.columns:
+        st.session_state.df['last_updated'] = ""
+    # 最后执行时间（展示用）：Job 执行时由 job_manager 写入 DB
+    if 'last_execution' not in st.session_state.df.columns:
+        st.session_state.df['last_execution'] = ""
+    else:
+        # 后台 Job 执行完只写 DB，不刷新本页 df：这里按 id 轻量同步最新值（带 30s 缓存）
+        _le_map = _load_last_execution_map()
+        if _le_map:
+            st.session_state.df['last_execution'] = (
+                st.session_state.df['id'].astype(str).map(_le_map).fillna("")
+            )
 
     # Internal row key (frontend only), do NOT persist to backend
     if '__row_key' not in st.session_state.df.columns:
@@ -1224,6 +1253,10 @@ def render_testcases_page():
             page_df['input_cn'] = ""
         if 'expected_output_cn' not in page_df.columns:
             page_df['expected_output_cn'] = ""
+        if 'last_updated' not in page_df.columns:
+            page_df['last_updated'] = ""
+        if 'last_execution' not in page_df.columns:
+            page_df['last_execution'] = ""
 
         edited_page_df = st.data_editor(
             page_df,
@@ -1243,6 +1276,8 @@ def render_testcases_page():
                 "validation": st.column_config.Column("Validation", help="验证规则 (JSON格式)。例: {\"type\": \"contains\", \"keywords\": [\"正确\"]} 或 {\"type\": \"semantic\"}。"),
                 "turn_index": st.column_config.NumberColumn("Turn_Index", width="small", help="多轮对话的顺序编号"),
                 "assertions": st.column_config.TextColumn("Assertions", help="已绑定的断言组件", width="small", disabled=True),
+                "last_updated": st.column_config.TextColumn("Update Time", width="small", disabled=True, help="用例最后更新时间（北京时间）；首次创建时显示创建时间"),
+                "last_execution": st.column_config.TextColumn("Last Execution", width="small", disabled=True, help="用例最后一次被执行的时间（北京时间）；从未执行为空"),
                 "category_id": None,
                 "__row_key": None,
             },
@@ -1381,6 +1416,21 @@ def render_testcases_page():
                         st.session_state.df['__row_key'].isin(changed_keys)
                     ].drop(columns=['Select', '__row_key'], errors='ignore')
                     save_records(changed_rows_df.to_dict(orient='records'))
+                    # 同步刷新内存中的最后更新时间（DB 侧已更新为当前时间）
+                    try:
+                        from datetime import datetime as _upd_dt, timedelta as _upd_td
+                        _upd_str = (_upd_dt.utcnow() + _upd_td(hours=8)).strftime("%Y-%m-%d %H:%M")
+                        if 'last_updated' not in st.session_state.df.columns:
+                            st.session_state.df['last_updated'] = ""
+                        st.session_state.df.loc[
+                            st.session_state.df['__row_key'].isin(changed_keys), 'last_updated'
+                        ] = _upd_str
+                        if 'last_updated' in display_df.columns and '__row_key' in display_df.columns:
+                            display_df.loc[
+                                display_df['__row_key'].isin(changed_keys), 'last_updated'
+                            ] = _upd_str
+                    except Exception as _e:
+                        logger.warning(f"刷新 last_updated 失败: {_e}")
                     st.session_state.df_content_sig = get_content_signature(st.session_state.df)
                     st.toast(f"✅ 已保存 {len(changed_keys)} 条修改", icon="💾")
                 except Exception as e:
@@ -1409,6 +1459,98 @@ def render_testcases_page():
 
     # 全量选中行（跨所有目录/筛选条件），用于 Run/Delete/Move/Priority/Assert 操作
     all_selected = st.session_state.df[st.session_state.df.get("Select", False) == True]
+
+    # ------------------
+    # Export（与 Import 并列放右上角，在筛选结果计算后渲染，导出当前视图数据）
+    # ------------------
+    _EXPORT_COLS = [
+        "id", "input", "input_cn", "expected_output", "expected_output_cn",
+        "description", "priority", "module", "tags", "type", "turn_index",
+        "validation", "overall_criteria", "retrieval_context", "assertions",
+    ]
+
+    def _build_export_df(src_df: pd.DataFrame) -> pd.DataFrame:
+        """整理导出数据：去掉 UI 列、对齐导入模板列序、序列化结构化字段。"""
+        if src_df is None or src_df.empty:
+            return pd.DataFrame(columns=_EXPORT_COLS)
+        out = src_df.drop(columns=["Select", "__row_key"], errors="ignore").copy()
+        for col in _EXPORT_COLS:
+            if col not in out.columns:
+                out[col] = None
+        out = out[_EXPORT_COLS]
+
+        def _to_str(v):
+            if isinstance(v, (list, dict)):
+                return json.dumps(v, ensure_ascii=False)
+            if v is None:
+                return ""
+            try:
+                if pd.isna(v):
+                    return ""
+            except Exception:
+                pass
+            return str(v)
+
+        for col in ("tags", "assertions", "validation", "overall_criteria",
+                    "input", "input_cn", "expected_output", "expected_output_cn",
+                    "description", "priority", "module", "retrieval_context"):
+            out[col] = out[col].apply(_to_str)
+        return out
+
+    with export_container:
+        st.markdown('<div style="height: 34px;"></div>', unsafe_allow_html=True)
+        with st.popover("📥 Export", width="stretch"):
+            st.markdown('<div style="width: 400px; max-width: 90vw;">', unsafe_allow_html=True)
+            st.markdown("### Export Test Cases")
+
+            export_scope = st.radio(
+                "导出范围",
+                options=["当前筛选结果", "已选中的用例", "全部用例"],
+                index=0,
+                horizontal=True,
+                key="export_scope_radio",
+            )
+            export_format = st.radio(
+                "导出格式",
+                options=["CSV", "JSON"],
+                index=0,
+                horizontal=True,
+                key="export_format_radio",
+            )
+
+            if export_scope == "当前筛选结果":
+                export_src = edited_df
+            elif export_scope == "已选中的用例":
+                export_src = all_selected
+            else:
+                export_src = st.session_state.df
+
+            export_df = _build_export_df(export_src)
+            st.caption(f"共 {len(export_df)} 行 / {_count_unique_case_ids(export_df)} 个用例")
+
+            if export_df.empty:
+                st.info("当前范围没有可导出的用例")
+            else:
+                from datetime import datetime as _exp_dt
+                if export_format == "CSV":
+                    _export_bytes = export_df.to_csv(index=False).encode("utf-8-sig")
+                    _export_name = f"testcases_{_exp_dt.now().strftime('%Y%m%d_%H%M%S')}.csv"
+                    _export_mime = "text/csv"
+                else:
+                    _export_bytes = export_df.to_json(
+                        orient="records", force_ascii=False, indent=2
+                    ).encode("utf-8")
+                    _export_name = f"testcases_{_exp_dt.now().strftime('%Y%m%d_%H%M%S')}.json"
+                    _export_mime = "application/json"
+                st.download_button(
+                    f"⬇️ Download {export_format}",
+                    data=_export_bytes,
+                    file_name=_export_name,
+                    mime=_export_mime,
+                    width="stretch",
+                    key="btn_export_download",
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
 
 
     # ------------------
@@ -1810,9 +1952,21 @@ def _apply_assertions_to_cases(case_ids: list, assertions: list):
     service = TestCaseService()
     from app.models.test_case import TestCase
     from datetime import datetime
+    _now_utc = datetime.utcnow()
     for case_id in case_ids:
         cases = service.db.query(TestCase).filter(TestCase.id == case_id).all()
         for tc in cases:
             tc.assertions = assertions
-            tc.updated_at = datetime.utcnow()
+            tc.updated_at = _now_utc
     service.db.commit()
+
+    # 同步刷新内存中的最后更新时间（展示用）
+    try:
+        from app.utils import format_last_updated
+        _upd_str = format_last_updated(_now_utc, None)
+        if 'last_updated' not in df.columns:
+            df['last_updated'] = ""
+        df.loc[df['id'].isin(case_ids), 'last_updated'] = _upd_str
+        st.session_state.df = df
+    except Exception:
+        pass

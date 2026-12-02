@@ -30,3 +30,4 @@ class TestCase(Base):
     assertions = Column(JSONB, default=list)  # [{"ref": "AC001", "params": {"expected": "dc"}}]
     priority = Column(String(2), nullable=True)  # P0/P1/P2，历史数据可为空
     module = Column(String(100), nullable=True)   # 模块/功能域标签（自由文本）
+    last_execution = Column(DateTime, nullable=True)  # 最后一次被执行的时间（Job 执行时写入）

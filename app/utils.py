@@ -23,6 +23,34 @@ def generate_tc_id(index: int) -> str:
     return f"TC{str(index + 1).zfill(4)}"
 
 
+def format_last_updated(updated_at, created_at) -> str:
+    """格式化用例最后更新时间（北京时间）。
+
+    从未修改过（updated_at 为空或等于创建时间）时回退到 created_at。
+    """
+    ts = None
+    for candidate in (updated_at, created_at):
+        if candidate is None:
+            continue
+        try:
+            if pd.isna(candidate):
+                continue
+        except (TypeError, ValueError):
+            pass
+        ts = candidate
+        break
+    if ts is None:
+        return ""
+    if isinstance(ts, str):
+        try:
+            ts = _dt.fromisoformat(ts)
+        except ValueError:
+            return ts
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=datetime.timezone.utc)
+    return ts.astimezone(datetime.timezone(datetime.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+
+
 def load_data() -> pd.DataFrame:
     """Load test cases from database (if enabled) or JSON file."""
     # Feature flag - set to True to enable database loading with category support
@@ -62,6 +90,8 @@ def load_data() -> pd.DataFrame:
                         'assertions': tc.assertions or [],
                         'priority': tc.priority,
                         'module': tc.module,
+                        'last_updated': format_last_updated(tc.updated_at, tc.created_at),
+                        'last_execution': format_last_updated(tc.last_execution, None),
                     }
                     data.append(record)
                 df = pd.DataFrame(data)
@@ -140,6 +170,10 @@ def load_data() -> pd.DataFrame:
     for col in ["input", "expected_output", "retrieval_context", "overall_criteria", "validation"]:
         if col not in df.columns:
             df[col] = ""
+
+    # 最后更新时间（展示用，非 DB 字段）：JSON 数据源无时间戳时留空
+    if "last_updated" not in df.columns:
+        df["last_updated"] = ""
 
     if "priority" not in df.columns:
         df["priority"] = None

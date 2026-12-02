@@ -384,6 +384,18 @@ class JobManager:
                     .on_conflict_do_nothing(index_elements=['history_id', 'case_id'])
                 db.execute(stmt)
 
+                # 记录用例最后执行时间（Test Cases 页 Last Execution 列；多轮用例同 id 一并更新）
+                case_id = new_result.get('id') or new_result.get('case_id')
+                if case_id:
+                    try:
+                        from app.models.test_case import TestCase
+                        db.query(TestCase).filter(TestCase.id == case_id).update(
+                            {TestCase.last_execution: datetime.datetime.utcnow()},
+                            synchronize_session=False,
+                        )
+                    except Exception as _e:
+                        print(f"Error updating last_execution for {case_id}: {_e}")
+
                 # Update history stats
                 entry = db.query(TestHistory).filter(TestHistory.id == report_id).first()
                 if entry:

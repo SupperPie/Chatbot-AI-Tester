@@ -2196,6 +2196,39 @@ def _portal_init_session(base_url: str, headers_base: dict, extra_params: dict) 
         return f"Error: Portal init failed: {e}"
 
 
+def _ensure_portal_session(local_session_id: str, portal_url: str, portal_token: str, portal_extra_params: dict = None) -> str:
+    """确保本地会话对应一个真实有效的门户 sessionId（供直连 Agent 复用门户身份/上下文）。
+
+    返回门户 sessionId；失败时返回以 "❌"/"Error" 开头的错误串（与 _portal_init_session 一致）。
+    """
+    if not portal_url:
+        return "Error: Portal 会话配置缺少 url，无法创建会话。"
+    tokens = _drop_expired_tokens(_split_portal_tokens(portal_token))
+    if not tokens:
+        return ("Error: Portal IM token 未配置或已全部过期，无法创建会话。"
+                "请在 Settings 更新 Portal IM 配置的 Token。")
+
+    token = _assign_token_for_session(local_session_id, tokens)
+    cached = _PORTAL_SESSION_CACHE.get(local_session_id)
+    if cached and cached.get("portal_sid") and cached.get("token") == token:
+        return cached["portal_sid"]
+
+    extra = portal_extra_params or {}
+    headers = {
+        "Content-Type": "application/json",
+        "token": token,
+        "lang": extra.get("lang", "en-US"),
+        "currency": extra.get("currency", "BRL"),
+    }
+    portal_sid = _portal_init_session(portal_url, headers, extra)
+    if portal_sid.startswith("❌") or portal_sid.startswith("Error"):
+        return portal_sid
+
+    _PORTAL_SESSION_CACHE[local_session_id] = {"portal_sid": portal_sid, "token": token}
+    print(f"[Portal Session] local={local_session_id} -> portal_sid={portal_sid}", flush=True)
+    return portal_sid
+
+
 def get_portal_im_response(message: str, url: str, token: str = None, user_id: str = None, session_id: str = None, extra_params: dict = None) -> str:
     """Portal IM（公网门户）流式接口客户端
 
@@ -2428,7 +2461,37 @@ def get_chat_response(message: str, api_name: str = "Bundle API", user_id: str =
         return f"Error: No URL configured for '{api_name}'."
         
     api_type = config.get("type", "bundle")
-    
+
+    # —— 直连 Agent 统一注入真实门户会话 ——
+    # 在配置的 request_params 里加 {"use_portal_session": true} 即可启用：
+    # 首次调用时用 Portal IM 配置的 token 调 conversation/init 拿真实 sessionId，
+    # 并覆盖 payload 的 user_id / session_id / extra_args.session_id（同一本地会话多轮复用）。
+    use_portal_session = bool(extra_params.pop("use_portal_session", False))
+    portal_config_name = extra_params.pop("portal_config_name", "Portal IM (UAT)")
+    if use_portal_session and api_type != "portal_im":
+        if session_id is None:
+            session_id = str(uuid.uuid4())[:8]
+        portal_cfg = configs.get(portal_config_name)
+        if not portal_cfg:
+            return f"Error: 未找到门户会话配置 '{portal_config_name}'，无法创建会话。"
+        portal_sid = _ensure_portal_session(
+            session_id,
+            portal_cfg.get("url") or "",
+            portal_cfg.get("token") or "",
+            portal_cfg.get("request_params") or {},
+        )
+        if portal_sid.startswith("❌") or portal_sid.startswith("Error"):
+            return portal_sid
+        user_id = portal_sid
+        session_id = portal_sid
+        extra_params["user_id"] = portal_sid
+        extra_params["session_id"] = portal_sid
+        extra_args = extra_params.get("extra_args")
+        if not isinstance(extra_args, dict):
+            extra_args = {}
+            extra_params["extra_args"] = extra_args
+        extra_args["session_id"] = portal_sid
+
     if api_type == "skills":
         return get_skills_response(message, url=url, user_id=user_id, session_id=session_id, extra_params=extra_params)
     elif api_type == "flight":

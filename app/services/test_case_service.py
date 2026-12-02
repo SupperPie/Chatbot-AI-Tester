@@ -1,6 +1,6 @@
 from typing import List, Optional, Dict
 from datetime import datetime
-from sqlalchemy import func
+from sqlalchemy import func, case, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 import json
 import math
@@ -184,6 +184,23 @@ class TestCaseService:
         allowed_fields = {c.name for c in TestCase.__table__.columns}
         now = datetime.utcnow()
 
+        # 冲突更新列：内容列直接覆盖，updated_at 仅在内容真正变化时才更新，
+        # 避免全表 upsert（如新增一行）把无关用例的"最后更新时间"刷成当前时间。
+        # last_execution 只由 Job 执行时写入，编辑/导入不得触碰。
+        _content_cols = [
+            c.name for c in TestCase.__table__.columns
+            if c.name not in ('id', 'turn_index', 'created_at', 'updated_at', 'last_execution')
+        ]
+
+        def _build_update_cols(stmt):
+            cols = {name: getattr(stmt.excluded, name) for name in _content_cols}
+            changed = or_(*[
+                getattr(TestCase, name).is_distinct_from(getattr(stmt.excluded, name))
+                for name in _content_cols
+            ])
+            cols['updated_at'] = case((changed, now), else_=TestCase.updated_at)
+            return cols
+
         # 预清洗 + 批内按 (id, turn_index) 去重（后出现的覆盖先出现的，
         # 与 ORM 逐条 upsert "最后一条生效" 的语义一致）
         dedup: Dict[tuple, Dict] = {}
@@ -191,6 +208,8 @@ class TestCaseService:
             if not r.get('id'):
                 continue
             clean = _sanitize_record(r)
+            # 执行时间只由 Job 执行时写入：编辑/导入流程携带的值（展示用字符串）不得入库
+            clean.pop('last_execution', None)
             ti = int(clean.get('turn_index') or 1)
             clean['turn_index'] = ti
             clean = {k: v for k, v in clean.items() if k in allowed_fields}
@@ -212,15 +231,9 @@ class TestCaseService:
                 stmt = stmt.on_conflict_do_nothing(index_elements=['id', 'turn_index'])
             else:
                 # 冲突时更新除主键、created_at 外的所有列（created_at 保留首次插入值）
-                update_cols = {
-                    c.name: getattr(stmt.excluded, c.name)
-                    for c in TestCase.__table__.columns
-                    if c.name not in ('id', 'turn_index', 'created_at')
-                }
-                update_cols['updated_at'] = now
                 stmt = stmt.on_conflict_do_update(
                     index_elements=['id', 'turn_index'],
-                    set_=update_cols,
+                    set_=_build_update_cols(stmt),
                 )
             try:
                 self.db.execute(stmt)
@@ -234,15 +247,9 @@ class TestCaseService:
                         if on_conflict == 'nothing':
                             row_stmt = row_stmt.on_conflict_do_nothing(index_elements=['id', 'turn_index'])
                         else:
-                            update_cols = {
-                                c.name: getattr(row_stmt.excluded, c.name)
-                                for c in TestCase.__table__.columns
-                                if c.name not in ('id', 'turn_index', 'created_at')
-                            }
-                            update_cols['updated_at'] = now
                             row_stmt = row_stmt.on_conflict_do_update(
                                 index_elements=['id', 'turn_index'],
-                                set_=update_cols,
+                                set_=_build_update_cols(row_stmt),
                             )
                         self.db.execute(row_stmt)
                         count += 1
@@ -279,6 +286,13 @@ class TestCaseService:
         - 不含任何 ID 自动生成/重分配逻辑：id 仅作为 (id, turn_index) 定位条件
         """
         return self._bulk_upsert(records, on_conflict='update')
+
+    def get_last_execution_map(self) -> Dict[str, 'datetime']:
+        """查询所有用例的最后执行时间，返回 {case_id: last_execution}（同 id 多轮取任一，值相同）"""
+        rows = self.db.query(TestCase.id, TestCase.last_execution).filter(
+            TestCase.last_execution.isnot(None)
+        ).all()
+        return {r.id: r.last_execution for r in rows}
 
     def get_max_tc_id_num(self) -> int:
         """查询 DB 中最大的 TCxxxx 数字部分，用于生成新 ID 避免冲突"""
