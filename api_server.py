@@ -21,7 +21,7 @@ from app.routers import cases, jobs, reports, meta
 app = FastAPI(
     title="Chatbot AI Tester Open API",
     description="对外接口：测试用例 / 执行 / 报告 / 导出飞书",
-    version="5.1"
+    version="5.2"
 )
 
 API_KEY = os.getenv("API_KEY", "")

@@ -20,6 +20,8 @@ openpyxl
 python-docx>=1.1.0
 PyMuPDF>=1.24.0
 jsonpath-ng>=1.6.0
+# Portal IM 登录密码加密（EC P-256 ECDH + AES-GCM），用于执行前自动刷新 UAT token
+cryptography>=42.0,<50.0
 
 # ---- 数据库 ----
 sqlalchemy>=2.0.0,<3.0

@@ -33,6 +33,9 @@ venv.bak/
 data/history.json
 data/test_cases.json
 *.log
+# UAT 账号（含明文密码）与自动刷新锁文件
+data/uat_accounts.csv
+data/.portal_token_refresh.lock
 
 # IDE
 .vscode/

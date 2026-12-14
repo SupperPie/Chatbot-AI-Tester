@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import json
+import html
 import os
 import time
 from chat_client import load_api_configs, get_chat_response
@@ -12,21 +13,88 @@ def render_settings_page():
     # Load configs (DB first, JSON fallback)
     configs = load_api_configs()
     
-    # 显示上次保存的结果消息（与标题同行）
-    title_col, msg_col = st.columns([1, 3])
+    # 标题行：Endpoint List + 悬浮说明 + UAT token 刷新按钮（右侧对齐）
+    title_col, tip_col, btn_col = st.columns([2.5, 0.7, 1.6], vertical_alignment="center")
     with title_col:
         st.subheader("Endpoint List")
-    with msg_col:
-        if "settings_save_msg" in st.session_state:
-            msg_type, msg_text = st.session_state.settings_save_msg
-            if msg_type == "success":
-                st.success(msg_text)
-            elif msg_type == "warning":
-                st.warning(msg_text)
-            elif msg_type == "error":
-                st.error(msg_text)
-            # 显示后清除，避免下次刷新时还显示
-            del st.session_state.settings_save_msg
+    with tip_col:
+        _tip_text = (
+            "执行 UAT 用例前会自动检查 token 池，剩余有效期低于阈值（默认 6 小时）时自动登录 "
+            "data/uat_accounts.csv 中的账号刷新；刷新失败不影响用例执行。"
+        )
+        st.markdown(
+            f'<span title="{html.escape(_tip_text, quote=True)}" '
+            'style="cursor: help; font-size: 1.1rem;">ⓘ</span>',
+            unsafe_allow_html=True,
+        )
+    with btn_col:
+        try:
+            from app.services.portal_token_refresh_service import (
+                get_uat_token_status,
+                refresh_before_run,
+            )
+
+            _uat_status = get_uat_token_status(configs)
+            _expiry = _uat_status["earliest_expiry"]
+            _expiry_text = (
+                time.strftime("%Y-%m-%d %H:%M", time.localtime(_expiry)) if _expiry else "未知"
+            )
+            _refresh_ready = True
+            _btn_help = (
+                f"当前 {_uat_status['rows']} 个 UAT 配置行，token 池 "
+                f"{_uat_status['token_count']} 个，最早到期：{_expiry_text}。"
+                "点击立即重新登录账号并覆盖所有 UAT 配置行的 token。"
+            )
+        except Exception as _exc:
+            _refresh_ready = False
+            _btn_help = f"刷新服务不可用：{_exc}"
+
+        if st.button(
+            "🔄 刷新 UAT Token",
+            key="btn_refresh_uat_token",
+            help=_btn_help,
+            width="stretch",
+        ):
+            if _refresh_ready:
+                with st.spinner("正在登录 UAT 账号刷新 token..."):
+                    _result = refresh_before_run("Portal IM (UAT)", force=True)
+                if _result.get("refreshed"):
+                    st.session_state.pop("settings_api_editor", None)
+                    st.session_state.settings_token_msg = (
+                        "success",
+                        f"✅ 刷新成功：{_result.get('token_count', 0)} 个 token，"
+                        f"已更新 {len(_result.get('targets', []))} 个 UAT 配置行。",
+                    )
+                else:
+                    st.session_state.settings_token_msg = (
+                        "error",
+                        f"❌ 刷新失败：{_result.get('reason', '未知原因')}",
+                    )
+            else:
+                st.session_state.settings_token_msg = ("error", f"❌ {_btn_help}")
+            st.rerun()
+
+    # 显示保存 / token 刷新的结果消息
+    if "settings_save_msg" in st.session_state:
+        msg_type, msg_text = st.session_state.settings_save_msg
+        if msg_type == "success":
+            st.success(msg_text)
+        elif msg_type == "warning":
+            st.warning(msg_text)
+        elif msg_type == "error":
+            st.error(msg_text)
+        # 显示后清除，避免下次刷新时还显示
+        del st.session_state.settings_save_msg
+
+    if "settings_token_msg" in st.session_state:
+        token_msg_type, token_msg_text = st.session_state.settings_token_msg
+        if token_msg_type == "success":
+            st.success(token_msg_text)
+        elif token_msg_type == "warning":
+            st.warning(token_msg_text)
+        else:
+            st.error(token_msg_text)
+        del st.session_state.settings_token_msg
     
     # Convert dict to list for editor
     data_list = []

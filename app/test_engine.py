@@ -753,6 +753,14 @@ class TestEngine:
         import concurrent.futures
         import threading
 
+        # 执行前检查并刷新 Portal IM (UAT) token 池（仅 UAT 接口、token 即将过期时触发）
+        # 刷新失败只记录日志，不阻断测试执行
+        try:
+            from app.services.portal_token_refresh_service import refresh_before_run
+            refresh_before_run(api_name)
+        except Exception as exc:
+            print(f"[portal-token] 自动刷新跳过: {exc}", flush=True)
+
         results = []
         
         # Group cases by ID to handle split multi-turn cases (rows with same ID)
